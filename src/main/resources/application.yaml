@@ -1,3 +1,17 @@
 spring:
   application:
     name: cafeorder
+  # 4번째 줄부터 추가: DB 연결 정보
+  datasource:
+    url: jdbc:mysql://localhost:3306/cafe_db?serverTimezone=Asia/Seoul
+    username: root
+    password: ${DB_PASSWORD}   # 환경변수에서 읽음 → GitHub에 비밀번호 노출 안 됨
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  # JPA 설정
+  jpa:
+    hibernate:
+      ddl-auto: update   # Entity 기준으로 테이블 자동 생성/수정
+    show-sql: true       # 실행되는 SQL을 콘솔에 출력
+    properties:
+      hibernate:
+        format_sql: true # SQL을 보기 좋게 줄바꿈
