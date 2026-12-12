@@ -1,0 +1,28 @@
+package com.yonsai.cafeorder.menu;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity     // 이 클래스를 DB 테이블(menu)과 연결
+@Getter
+@NoArgsConstructor      // JPA는 기본 생성자가 필요함
+public class Menu {
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)   // MySQL AUTO_INCREMENT
+  private Long id;
+  private String name;
+  private int price;
+  private int stock;          // 재고
+  private boolean available;   // 판매 여부
+
+  public Menu(String name, int price, int stock){
+    this.name = name;
+    this.price = price;
+    this.stock = stock;
+    this.available = true;
+  }
+}
