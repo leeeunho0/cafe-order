@@ -25,4 +25,10 @@ public class Menu {
     this.stock = stock;
     this.available = true;
   }
+  public void update(String name, int price, int stock, boolean available){
+    this.name = name;
+    this.price = price;
+    this.stock = stock;
+    this.available = available;
+  }
 }
