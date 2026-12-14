@@ -11,29 +11,31 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.yonsai.cafeorder.member.LoginCheck;
+
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 
-@RestController     // 반환값을 JSON으로 응답
+@RestController
 @RequiredArgsConstructor
 public class MenuController {
-  
-  private final MenuService menuService;
 
-  // 메뉴 목록(누구나)
-  @GetMapping("/menus")
-  public List<MenuResponse> list() {
-    return menuService.findAvailable();
-  }
+    private final MenuService menuService;
 
-  // 메뉴 등록(직원) -> 201 Created
-  @PostMapping("/staff/menus")
-  public ResponseEntity<MenuResponse> create(@RequestBody MenuRequest req){
-    return ResponseEntity.status(HttpStatus.CREATED).body(menuService.create(req));
-  }
+    @GetMapping("/menus")
+    public List<MenuResponse> list() {
+        return menuService.findAvailable();
+    }
 
-  // 메뉴 수정(직원)
-  @PutMapping("/staff/menus/{id}")
-  public MenuResponse update(@PathVariable Long id, @RequestBody MenuRequest req){
-    return menuService.update(id, req);
-  }
+    @PostMapping("/staff/menus")
+    public ResponseEntity<MenuResponse> create(@RequestBody MenuRequest req, HttpSession session) {
+        LoginCheck.requireStaff(session);   // 추가: 직원이 아니면 401/403
+        return ResponseEntity.status(HttpStatus.CREATED).body(menuService.create(req));
+    }
+
+    @PutMapping("/staff/menus/{id}")
+    public MenuResponse update(@PathVariable Long id, @RequestBody MenuRequest req, HttpSession session) {
+        LoginCheck.requireStaff(session);   // 추가
+        return menuService.update(id, req);
+    }
 }
