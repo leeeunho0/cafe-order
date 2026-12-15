@@ -31,4 +31,8 @@ public class Menu {
     this.stock = stock;
     this.available = available;
   }
+  // 추가: 주문 수량만큼 재고 차감(검사는 Service에서 먼저함)
+  public void decreaseStock(int quantity){
+    this.stock -= quantity;
+  }
 }
