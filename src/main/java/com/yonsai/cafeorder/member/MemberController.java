@@ -2,6 +2,7 @@ package com.yonsai.cafeorder.member;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -11,6 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 
+// 5173(React)에서 오는 요청 허용 + 세션 쿠키(JSESSIONID) 주고받기 허용
+// allowCredentials를 쓰면 origins에 "*"를 못 쓰고 정확한 주소를 적어야 한다
+@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")
 @RestController
 @RequestMapping("/members")   // 이 클래스의 모든 주소 앞에 /members가 붙음
 @RequiredArgsConstructor
