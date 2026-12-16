@@ -35,4 +35,8 @@ public class Menu {
   public void decreaseStock(int quantity){
     this.stock -= quantity;
   }
+  // 추가: 주문 취소 시 재고 복구 (decreaseStock의 반대)
+  public void increaseStock(int quantity){
+    this.stock += quantity;
+  }
 }

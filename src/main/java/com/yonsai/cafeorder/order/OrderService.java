@@ -6,7 +6,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-import com.yonsai.cafeorder.discount.DiscountPolicy;       // 추가
+import com.yonsai.cafeorder.discount.DiscountPolicy;
 import com.yonsai.cafeorder.exception.BusinessException;
 import com.yonsai.cafeorder.member.Member;
 import com.yonsai.cafeorder.member.MemberRepository;
@@ -24,9 +24,9 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final MenuRepository menuRepository;
     private final MemberRepository memberRepository;
-    private final DiscountPolicy discountPolicy;   // 추가: interface 타입으로 주입 → @Primary인 RateDiscountPolicy가 들어옴
+    private final DiscountPolicy discountPolicy;
 
-    // ===== 주문 생성 =====
+    // ===== 주문 생성 (5~6일차, 변경 없음) =====
     @Transactional
     public OrderResponse order(Long memberId, OrderRequest req) {
 
@@ -36,7 +36,6 @@ public class OrderService {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, "회원 정보를 찾을 수 없습니다."));
 
-        // 1단계: 검증 + 합계 (DB는 아직 안 바뀜)
         List<Menu> menus = new ArrayList<>();
         int total = 0;
         for (OrderItemRequest item : req.items()) {
@@ -55,11 +54,9 @@ public class OrderService {
             total += menu.getPrice() * item.quantity();
         }
 
-        // 수정: 할인 0 고정 → 할인 정책으로 계산
-        int discount = discountPolicy.discount(total);   // 어떤 정책인지는 Service가 몰라도 됨
+        int discount = discountPolicy.discount(total);
         Order order = orderRepository.save(new Order(member, total, discount));
 
-        // 2단계: 저장 + 재고 차감
         List<OrderItemResponse> itemResponses = new ArrayList<>();
         for (int i = 0; i < req.items().size(); i++) {
             OrderItemRequest item = req.items().get(i);
@@ -76,35 +73,97 @@ public class OrderService {
                 order.getDiscountAmount(), order.getFinalPrice(), order.getCreatedAt(), itemResponses);
     }
 
-    // ===== 추가: 내 주문 목록 (최신순) =====
+    // ===== 내 주문 목록 (6일차) =====
     @Transactional
     public List<OrderResponse> findMyOrders(Long memberId) {
         List<Order> orders = orderRepository.findByMemberIdOrderByCreatedAtDesc(memberId);
         List<OrderResponse> result = new ArrayList<>();
         for (Order order : orders) {
-            result.add(toResponse(order));   // 주문마다 항목까지 채워서 응답으로 변환
+            result.add(toResponse(order));
         }
         return result;
     }
 
-    // ===== 추가: 주문 상세 =====
+    // ===== 주문 상세 (6일차, getOrder로 조회 부분만 바뀜) =====
     @Transactional
     public OrderResponse findOne(Long memberId, Long orderId) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."));
+        Order order = getOrder(orderId);   // 수정: 없으면 404를 던지는 공통 메서드 사용
 
-        // 남의 주문은 볼 수 없음: 로그인은 했지만 권한 없음 → 403
         if (!order.getMember().getId().equals(memberId)) {
             throw new BusinessException(HttpStatus.FORBIDDEN, "본인의 주문만 조회할 수 있습니다.");
         }
         return toResponse(order);
     }
 
-    // ===== 추가: Order → OrderResponse 변환 (주문 항목 조회 포함) =====
+    // ===== 추가: 주문 취소 + 재고 복구 =====
+    @Transactional
+    public OrderResponse cancel(Long memberId, Long orderId) {
+        Order order = getOrder(orderId);                                    // 없으면 404
+
+        if (!order.getMember().getId().equals(memberId)) {                  // 남의 주문 → 403
+            throw new BusinessException(HttpStatus.FORBIDDEN, "본인의 주문만 취소할 수 있습니다.");
+        }
+        if (!Order.ORDERED.equals(order.getStatus())) {                     // 접수 상태만 취소 가능 → 아니면 409
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "접수 상태의 주문만 취소할 수 있습니다. (현재: " + order.getStatus() + ")");
+        }
+
+        // 주문 항목마다 수량만큼 재고를 되돌림
+        for (OrderItem oi : orderItemRepository.findByOrderId(orderId)) {
+            Menu menu = oi.getMenu();
+            menu.increaseStock(oi.getQuantity());
+            menuRepository.save(menu);
+        }
+        order.cancel();                    // 상태를 CANCELED로
+        orderRepository.save(order);
+        return toResponse(order);
+    }
+
+    // ===== 추가: 직원 - 전체 주문 목록 =====
+    @Transactional
+    public List<OrderResponse> findAllOrders() {
+        List<OrderResponse> result = new ArrayList<>();
+        for (Order order : orderRepository.findAllByOrderByCreatedAtDesc()) {
+            result.add(toResponse(order));
+        }
+        return result;
+    }
+
+    // ===== 추가: 직원 - 상태 변경 (ORDERED → PREPARING → COMPLETED) =====
+    @Transactional
+    public OrderResponse changeStatus(Long orderId, String status) {
+        // 직원이 지정할 수 있는 값은 두 가지뿐 (취소는 회원 취소 API로만)
+        if (!Order.PREPARING.equals(status) && !Order.COMPLETED.equals(status)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "상태는 PREPARING 또는 COMPLETED만 지정할 수 있습니다.");
+        }
+        Order order = getOrder(orderId);
+
+        if (!canChange(order.getStatus(), status)) {
+            throw new BusinessException(HttpStatus.CONFLICT,
+                    "현재 상태(" + order.getStatus() + ")에서는 " + status + "(으)로 변경할 수 없습니다.");
+        }
+        order.changeStatus(status);
+        orderRepository.save(order);
+        return toResponse(order);
+    }
+
+    // ===== 추가: 허용되는 상태 흐름만 true =====
+    private boolean canChange(String from, String to) {
+        if (Order.ORDERED.equals(from)) return Order.PREPARING.equals(to);     // 접수 → 제조 중
+        if (Order.PREPARING.equals(from)) return Order.COMPLETED.equals(to);   // 제조 중 → 완료
+        return false;                                                          // 완료/취소는 더 못 바꿈
+    }
+
+    // ===== 추가: 주문 조회 공통 (없으면 404) =====
+    private Order getOrder(Long orderId) {
+        return orderRepository.findById(orderId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "주문을 찾을 수 없습니다."));
+    }
+
+    // ===== Order → OrderResponse 변환 (6일차) =====
     private OrderResponse toResponse(Order order) {
         List<OrderItemResponse> items = new ArrayList<>();
         for (OrderItem oi : orderItemRepository.findByOrderId(order.getId())) {
-            // oi.getMenu()는 LAZY라 이 시점(@Transactional 안)에 메뉴를 조회함
             items.add(new OrderItemResponse(oi.getMenu().getName(), oi.getQuantity(), oi.getPrice()));
         }
         return new OrderResponse(order.getId(), order.getStatus(), order.getTotalPrice(),

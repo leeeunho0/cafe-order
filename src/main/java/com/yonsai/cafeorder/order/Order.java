@@ -50,4 +50,13 @@ public class Order {
     this.finalPrice = totalPrice - discountAmount;
     this.createdAt = LocalDateTime.now();
   }
+  // 추가: 주문 취소(재고 복구는 Service가 처리)
+  public void cancel(){
+    this.status = CANCELED;
+  }
+
+  // 추가: 상태 변경 (허용 여부 검사는 Service가 먼저 함)
+  public void changeStatus(String status){
+    this.status = status;
+  }
 }
