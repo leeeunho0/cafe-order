@@ -38,14 +38,14 @@ public class OrderController {
     }
 
     @GetMapping("/orders/{id}")
-    public OrderResponse detail(@PathVariable Long id, HttpSession session) {
+    public OrderResponse detail(@PathVariable("id") Long id, HttpSession session) {
         Long memberId = LoginCheck.requireLogin(session);
         return orderService.findOne(memberId, id);
     }
 
     // 추가: 주문 취소 (본인, 접수 상태만)
     @PutMapping("/orders/{id}/cancel")
-    public OrderResponse cancel(@PathVariable Long id, HttpSession session) {
+    public OrderResponse cancel(@PathVariable("id") Long id, HttpSession session) {
         Long memberId = LoginCheck.requireLogin(session);
         return orderService.cancel(memberId, id);
     }
@@ -59,7 +59,7 @@ public class OrderController {
 
     // 추가: 직원 - 주문 상태 변경
     @PutMapping("/staff/orders/{id}/status")
-    public OrderResponse changeStatus(@PathVariable Long id, @RequestBody StatusRequest req, HttpSession session) {
+    public OrderResponse changeStatus(@PathVariable("id") Long id, @RequestBody StatusRequest req, HttpSession session) {
         LoginCheck.requireStaff(session);
         return orderService.changeStatus(id, req.status());
     }

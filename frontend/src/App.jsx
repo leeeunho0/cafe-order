@@ -3,13 +3,13 @@ import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { api } from "./api";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
-import Menus from "./pages/Menus"; // 10일차: 메뉴/장바구니 화면
+import Menus from "./pages/Menus";
+import MyOrders from "./pages/MyOrders"; // 11일차: 내 주문 화면
 
 function App() {
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // 새로고침해도 서버 세션에 로그인 정보가 있으면 복구
   useEffect(() => {
     api.get("/members/me")
       .then(setMe)
@@ -28,7 +28,8 @@ function App() {
     <BrowserRouter>
       <nav style={{ display: "flex", gap: "12px", alignItems: "center" }}>
         <Link to="/">☕ 카페</Link>
-        <Link to="/menu">메뉴·주문</Link> {/* 10일차: 메뉴 링크 추가 */}
+        <Link to="/menu">메뉴·주문</Link>
+        <Link to="/orders">내 주문</Link> {/* 11일차: 링크 추가 */}
         {me ? (
           <>
             <span>{me.name}님 ({me.role})</span>
@@ -46,8 +47,8 @@ function App() {
         <Route path="/" element={me ? <p>환영합니다!</p> : <p>로그인이 필요합니다.</p>} />
         <Route path="/login" element={<Login setMe={setMe} />} />
         <Route path="/signup" element={<Signup />} />
-        {/* 10일차: me를 넘겨서 로그인 여부를 화면에서 확인 */}
         <Route path="/menu" element={<Menus me={me} />} />
+        <Route path="/orders" element={<MyOrders me={me} />} /> {/* 11일차: 경로 추가 */}
       </Routes>
     </BrowserRouter>
   );

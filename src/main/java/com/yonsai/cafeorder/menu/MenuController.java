@@ -37,7 +37,7 @@ public class MenuController {
     }
 
     @PutMapping("/staff/menus/{id}")
-    public MenuResponse update(@PathVariable Long id, @RequestBody MenuRequest req, HttpSession session) {
+    public MenuResponse update(@PathVariable("id") Long id, @RequestBody MenuRequest req, HttpSession session) {
         LoginCheck.requireStaff(session);   // 추가
         return menuService.update(id, req);
     }
