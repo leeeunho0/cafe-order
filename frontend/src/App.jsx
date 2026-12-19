@@ -4,7 +4,8 @@ import { api } from "./api";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Menus from "./pages/Menus";
-import MyOrders from "./pages/MyOrders"; // 11일차: 내 주문 화면
+import MyOrders from "./pages/MyOrders";
+import StaffOrders from "./pages/StaffOrders"; // 12일차: 직원 화면
 
 function App() {
   const [me, setMe] = useState(null);
@@ -29,7 +30,9 @@ function App() {
       <nav style={{ display: "flex", gap: "12px", alignItems: "center" }}>
         <Link to="/">☕ 카페</Link>
         <Link to="/menu">메뉴·주문</Link>
-        <Link to="/orders">내 주문</Link> {/* 11일차: 링크 추가 */}
+        <Link to="/orders">내 주문</Link>
+        {/* 12일차: 직원 계정일 때만 링크 표시 (?. 는 me가 null이어도 에러 없이 넘어감) */}
+        {me?.role === "STAFF" && <Link to="/staff">직원 주문 관리</Link>}
         {me ? (
           <>
             <span>{me.name}님 ({me.role})</span>
@@ -48,7 +51,8 @@ function App() {
         <Route path="/login" element={<Login setMe={setMe} />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/menu" element={<Menus me={me} />} />
-        <Route path="/orders" element={<MyOrders me={me} />} /> {/* 11일차: 경로 추가 */}
+        <Route path="/orders" element={<MyOrders me={me} />} />
+        <Route path="/staff" element={<StaffOrders me={me} />} /> {/* 12일차 */}
       </Routes>
     </BrowserRouter>
   );

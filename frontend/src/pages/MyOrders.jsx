@@ -41,7 +41,6 @@ function MyOrders({ me }) {
       {orders.map((o) => (
         <div key={o.id} style={{ border: "1px solid #ccc", padding: "8px", margin: "8px 0" }}>
           <b>주문 #{o.id}</b> · {STATUS_LABEL[o.status] ?? o.status}
-          {/* 필드명이 다를 수 있어 후보를 ?? 로 이어서 읽는다 */}
           <ul>
             {(o.items ?? o.orderItems ?? []).map((it, i) => (
               <li key={i}>
@@ -59,11 +58,6 @@ function MyOrders({ me }) {
           )}
         </div>
       ))}
-
-      {/* 임시 확인용: 서버 응답 원본. 화면이 맞게 나오면 이 줄은 삭제 */}
-      <pre style={{ background: "#f4f4f4", fontSize: "12px" }}>
-        {JSON.stringify(orders, null, 2)}
-      </pre>
     </div>
   );
 }
