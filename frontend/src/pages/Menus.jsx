@@ -2,17 +2,16 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 
 function Menus({ me }) {
-  const [menus, setMenus] = useState([]);   // 서버에서 받은 메뉴 목록
-  const [cart, setCart] = useState([]);     // 장바구니: [{ menuId, name, price, quantity }]
+  const [menus, setMenus] = useState([]);
+  const [cart, setCart] = useState([]); // [{ menuId, name, price, quantity }]
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  // 화면이 처음 열릴 때 메뉴 목록 조회
   useEffect(() => {
     api.get("/menus").then(setMenus).catch((err) => setError(err.message));
   }, []);
 
-  // 담기: 이미 있으면 수량 +1, 없으면 새로 추가
+  // 담기: 이미 있으면 수량 +1, 없으면 새로 추가 (새 배열을 만들어 상태 변경)
   const addToCart = (menu) => {
     setMessage("");
     setError("");
@@ -43,54 +42,71 @@ function Menus({ me }) {
     setError("");
     setMessage("");
     try {
-      // 서버 요청 형태에 맞게 menuId, quantity만 보낸다 (가격은 서버가 DB에서 계산)
+      // 가격은 보내지 않고 menuId, quantity만 보낸다 (가격·할인은 서버가 계산)
       await api.post("/orders", {
         items: cart.map((c) => ({ menuId: c.menuId, quantity: c.quantity })),
       });
       setCart([]);
       setMessage("주문이 완료되었습니다!");
-      // 재고가 줄었으므로 메뉴 목록을 다시 불러온다
-      api.get("/menus").then(setMenus);
+      api.get("/menus").then(setMenus); // 줄어든 재고 반영
     } catch (err) {
       setError(err.message); // 재고 부족(409) 등 서버 메시지를 그대로 표시
     }
   };
 
-  if (!me) return <p>로그인이 필요합니다.</p>;
+  if (!me) return <div className="card"><p>로그인이 필요합니다.</p></div>;
 
   return (
-    <div>
-      <h2>메뉴</h2>
-      <ul>
-        {menus.map((m) => (
-          <li key={m.id}>
-            {m.name} - {m.price.toLocaleString()}원 (재고 {m.stock})
-            <button onClick={() => addToCart(m)} disabled={m.stock <= 0}>
-              {m.stock <= 0 ? "품절" : "담기"}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <h2>장바구니</h2>
-      {cart.length === 0 ? (
-        <p>비어 있습니다.</p>
-      ) : (
-        <ul>
-          {cart.map((c) => (
-            <li key={c.menuId}>
-              {c.name} × {c.quantity} = {(c.price * c.quantity).toLocaleString()}원
-              <button onClick={() => changeQuantity(c.menuId, -1)}>-</button>
-              <button onClick={() => changeQuantity(c.menuId, 1)}>+</button>
-            </li>
+    <div className="layout">
+      <section>
+        <h2 className="title">메뉴</h2>
+        <div className="menu-grid">
+          {menus.map((m) => (
+            <div key={m.id} className="menu-card">
+              <div className="menu-name">{m.name}</div>
+              <div className="menu-price">{m.price.toLocaleString()}원</div>
+              <div className="menu-stock">재고 {m.stock}</div>
+              <button
+                className="btn btn-primary"
+                onClick={() => addToCart(m)}
+                disabled={m.stock <= 0}
+              >
+                {m.stock <= 0 ? "품절" : "담기"}
+              </button>
+            </div>
           ))}
-        </ul>
-      )}
-      <p>합계: {total.toLocaleString()}원 (할인은 주문 시 서버가 계산합니다)</p>
-      <button onClick={handleOrder} disabled={cart.length === 0}>주문하기</button>
+        </div>
+      </section>
 
-      {message && <p style={{ color: "green" }}>{message}</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      <aside className="card cart">
+        <h2 className="title">장바구니</h2>
+        {cart.length === 0 ? (
+          <p className="muted">비어 있습니다.</p>
+        ) : (
+          <ul className="cart-list">
+            {cart.map((c) => (
+              <li key={c.menuId}>
+                <div>
+                  <b>{c.name}</b>
+                  <div className="muted small">{(c.price * c.quantity).toLocaleString()}원</div>
+                </div>
+                <div className="qty">
+                  <button className="btn-qty" onClick={() => changeQuantity(c.menuId, -1)}>-</button>
+                  <span>{c.quantity}</span>
+                  <button className="btn-qty" onClick={() => changeQuantity(c.menuId, 1)}>+</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="total"><span>합계</span><b>{total.toLocaleString()}원</b></div>
+        <p className="muted small">할인은 주문 시 서버가 계산합니다.</p>
+        <button className="btn btn-primary" onClick={handleOrder} disabled={cart.length === 0}>
+          주문하기
+        </button>
+        {message && <p className="msg msg-ok">{message}</p>}
+        {error && <p className="msg msg-error">{error}</p>}
+      </aside>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 
-// 상태 코드 → 화면 표시 문구
 const STATUS_LABEL = {
   ORDERED: "주문 접수",
   PREPARING: "준비 중",
@@ -14,48 +13,56 @@ function MyOrders({ me }) {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0); // 값이 바뀌면 목록을 다시 불러오는 신호
 
-  // reload가 바뀔 때마다 내 주문 목록 조회
   useEffect(() => {
-    if (!me) return; // 로그인 안 했으면 조회하지 않음
+    if (!me) return;
     api.get("/orders").then(setOrders).catch((err) => setError(err.message));
   }, [me, reload]);
 
-    const handleCancel = async (id) => {
+  const handleCancel = async (id) => {
     setError("");
     try {
-      await api.put(`/orders/${id}/cancel`); // 서버가 상태 변경과 재고 복구를 처리
-      setReload((n) => n + 1);               // reload 값을 바꿔 목록을 다시 조회
+      await api.put(`/orders/${id}/cancel`); // 서버가 상태 변경과 재고 복구 처리
+      setReload((n) => n + 1);               // 목록 다시 조회
     } catch (err) {
-      setError(err.message);                 // 이미 준비 중이면 서버가 거절한 메시지 표시
+      setError(err.message);
     }
   };
 
-  if (!me) return <p>로그인이 필요합니다.</p>;
+  if (!me) return <div className="card"><p>로그인이 필요합니다.</p></div>;
 
   return (
     <div>
-      <h2>내 주문</h2>
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      {orders.length === 0 && <p>주문 내역이 없습니다.</p>}
+      <h2 className="title">내 주문</h2>
+      {error && <p className="msg msg-error">{error}</p>}
+      {orders.length === 0 && <p className="muted">주문 내역이 없습니다.</p>}
 
       {orders.map((o) => (
-        <div key={o.id} style={{ border: "1px solid #ccc", padding: "8px", margin: "8px 0" }}>
-          <b>주문 #{o.id}</b> · {STATUS_LABEL[o.status] ?? o.status}
-          <ul>
-            {(o.items ?? o.orderItems ?? []).map((it, i) => (
-              <li key={i}>
-                {it.menuName ?? it.name} × {it.quantity}
-              </li>
+        <div key={o.id} className="card order-card">
+          <div className="order-head">
+            <span className="order-no">주문 #{o.id}</span>
+            {/* 상태별 색상 배지: 클래스 이름에 상태 값을 붙인다 */}
+            <span className={`badge badge-${o.status}`}>{STATUS_LABEL[o.status] ?? o.status}</span>
+            <span className="order-date">{new Date(o.createdAt).toLocaleString("ko-KR")}</span>
+          </div>
+          <ul className="order-items">
+            {o.items.map((it, i) => (
+              <li key={i}>{it.menuName} × {it.quantity}</li>
             ))}
           </ul>
-          <div>
-            결제 금액:{" "}
-            {(o.finalPrice ?? o.totalPrice ?? o.totalAmount ?? 0).toLocaleString()}원
+          <div className="order-price">
+            <span>
+              {o.discountAmount > 0 && (
+                <span className="discount">할인 -{o.discountAmount.toLocaleString()}원</span>
+              )}
+              <b>결제 금액 {o.finalPrice.toLocaleString()}원</b>
+            </span>
+            {/* ORDERED 상태일 때만 취소 버튼 표시 */}
+            {o.status === "ORDERED" && (
+              <button className="btn btn-danger btn-small" onClick={() => handleCancel(o.id)}>
+                주문 취소
+              </button>
+            )}
           </div>
-          {/* ORDERED 상태일 때만 취소 버튼 표시 */}
-          {o.status === "ORDERED" && (
-            <button onClick={() => handleCancel(o.id)}>주문 취소</button>
-          )}
         </div>
       ))}
     </div>

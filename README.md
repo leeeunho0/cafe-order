@@ -1,7 +1,24 @@
 # ☕ 카페 주문 시스템 (CafeOrder)
 
-카페 메뉴 조회·주문·취소와 직원용 주문 관리를 제공하는 **Spring Boot REST API** 입니다.
-면접에서 자주 묻는 개념(트랜잭션 롤백, DI, 연관관계, 예외 처리, 인증/인가)을 **직접 동작하는 기능**으로 구현했습니다.
+카페 메뉴 조회·장바구니·주문·취소와 직원용 주문 관리를 제공하는 **풀스택 웹 애플리케이션**입니다.
+**Spring Boot REST API(백엔드)** 와 **React 화면(프론트엔드)** 을 한 저장소에 담았습니다.
+트랜잭션 롤백, 의존성 주입(DI), 연관관계 매핑, 예외 처리, 인증/인가 같은 백엔드 핵심 개념을 **직접 동작하는 기능**으로 구현하며 학습했고, 백엔드에 무게를 두었습니다.
+
+## 화면
+
+| 로그인 | 메뉴·장바구니 |
+|:---:|:---:|
+| ![로그인](docs/images/01-login.png) | ![메뉴와 장바구니](docs/images/02-menu-cart.png) |
+
+| 재고 부족 에러 (서버 메시지 그대로 표시) | 내 주문 (접수 상태만 취소 버튼) |
+|:---:|:---:|
+| ![재고 부족](docs/images/03-stock-error.png) | ![내 주문](docs/images/04-my-orders.png) |
+
+| 직원 주문 관리 (상태 변경) |
+|:---:|
+| ![직원 주문 관리](docs/images/05-staff-orders.png) |
+
+> 화면은 단순한 구성으로 만들었고, 규칙(재고, 할인, 권한, 상태 변경)은 모두 서버가 판단합니다.
 
 ## 기술 스택
 
@@ -9,6 +26,7 @@
 |------|-----------|
 | 언어 / 프레임워크 | Java 21, Spring Boot 4.0.x |
 | 웹 | Spring Web (REST API) |
+| 프론트엔드 | React 18, Vite 5, react-router-dom (JavaScript) |
 | 데이터 | Spring Data JPA, MySQL 8 |
 | 보안 | Spring Security (BCrypt 비밀번호 암호화만 사용), HttpSession 로그인 |
 | 기타 | Lombok, Gradle |
@@ -23,8 +41,19 @@
 gradlew bootRun
 ```
 
-4. 서버가 뜨면 `http://localhost:8080` 에서 사용합니다.
+4. 서버가 뜨면 `http://localhost:8080` 에서 API를 사용합니다.
    서버 시작 시 직원 계정(`staff`)이 자동 생성됩니다. (`DataInitializer`)
+5. 새 터미널에서 화면(React)을 실행합니다.
+
+```
+cd frontend
+npm install
+npm run dev
+```
+
+6. 브라우저에서 `http://localhost:5173` 을 엽니다. (백엔드가 먼저 켜져 있어야 합니다.)
+
+> Windows의 스마트 앱 컨트롤이 `rollup` 실행 파일을 차단하는 환경을 위해 `frontend/package.json`의 `overrides`에서 `rollup`을 WASM 버전(`@rollup/wasm-node`)으로 대체해 두었습니다.
 
 ## 프로젝트 구조
 
@@ -37,6 +66,14 @@ com.yonsai.cafeorder
  ├─ discount      DiscountPolicy, RateDiscountPolicy, FixDiscountPolicy
  └─ order         Order, OrderItem, OrderRepository, OrderItemRepository,
                   OrderService, OrderController, DTO
+```
+
+```
+frontend
+ ├─ src
+ │   ├─ api.js        서버 호출 공통 함수 (주소, 쿠키 옵션, 에러 메시지 처리)
+ │   ├─ App.jsx       라우팅, 로그인 상태 복구, 상단 메뉴
+ │   └─ pages         Login, Signup, Menus(메뉴·장바구니·주문), MyOrders, StaffOrders
 ```
 
 요청은 `Controller → Service → Repository → DB` 순서로 흐르고, 계층별 역할은 다음과 같습니다.
@@ -175,7 +212,20 @@ ORDERED(접수) ──직원──▶ PREPARING(제조 중) ──직원──�
 `BusinessException(HttpStatus, message)`을 던지면 `@RestControllerAdvice`의 `GlobalExceptionHandler`가 `ErrorResponse`로 바꿔 응답합니다.
 Controller·Service에 `try-catch`가 흩어지지 않습니다.
 
-### 6. 그 외
+### 6. 프론트-백엔드 연동 (CORS와 세션 쿠키)
+
+React(5173)와 Spring(8080)은 포트가 달라 브라우저가 다른 출처로 보고 응답을 막습니다(CORS).
+컨트롤러에 `@CrossOrigin(origins = "http://localhost:5173", allowCredentials = "true")`로 프론트 주소만 허용했고,
+세션 쿠키가 오가도록 프론트의 `fetch`에는 `credentials: "include"`를 붙였습니다. (쿠키를 허용할 때는 origins에 `*`를 쓸 수 없습니다.)
+새로고침하면 React 상태가 사라지므로 앱 시작 시 `GET /members/me`로 서버 세션의 로그인 정보를 복구합니다.
+
+### 7. 화면은 편의, 규칙은 서버
+
+장바구니는 화면 상태로 관리하되 주문 요청에는 **메뉴 id와 수량만** 보내고, 가격·할인·재고 검사는 서버가 DB 기준으로 처리합니다.
+"접수 상태만 취소 버튼 표시", "직원일 때만 관리 링크 표시"는 사용자 편의이고, 같은 규칙을 서버가 다시 검사합니다.
+준비 중인 주문의 취소를 API로 직접 요청했을 때 서버가 409와 사유를 돌려주는 것을 확인했습니다.
+
+### 8. 그 외
 
 - DB 비밀번호는 환경변수로 읽어 코드와 GitHub에 남기지 않았습니다.
 - DTO는 `record`로 만들어 Entity를 그대로 노출하지 않습니다.
@@ -190,3 +240,5 @@ Controller·Service에 `try-catch`가 흩어지지 않습니다.
 | 락이 없어 동시에 같은 재고를 주문하거나 같은 주문을 동시에 취소하면 재고가 어긋날 수 있음 | 낙관적/비관적 락 적용 |
 | 서버를 재시작하면 세션이 사라져 다시 로그인해야 함 | 세션 저장소 분리 |
 | 직원 주문 목록에 주문자 이름이 없음 | 응답에 주문자 정보 추가 |
+| 장바구니가 새로고침하면 사라짐 (화면 상태로만 관리) | `localStorage` 저장 또는 서버 저장 |
+| 자동화 테스트가 없음 | 서비스 계층 테스트 코드 추가 |
